@@ -283,6 +283,7 @@ import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { Scissors, Loader2 } from "lucide-react";
 import SuccessLottie from "@/app/utils/done";
+import { Modal } from "antd";
 
 // ✅ Read user once
 const getStoredUser = () => {
@@ -305,6 +306,33 @@ const formatDate = (date) => {
       year: "numeric",
     }),
   };
+};
+
+const toYMD = (date) => {
+  const d = new Date(date);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+};
+
+// Popup instead of alert. After OK, go back to the timeslot page
+// with the same date kept, so the user only changes the time.
+const showSlotTakenPopup = (router, date) => {
+  Modal.warning({
+    title: "Time slot already booked",
+    content:
+      "Sorry, someone else just booked this time with your stylist. Please choose a different time.",
+    okText: "Choose another time",
+    centered: true,
+    keyboard: false,
+    onOk: () => {
+      try {
+        sessionStorage.setItem(
+          "preselectedDate",
+          new Date(date).toISOString(),
+        );
+      } catch {}
+      router.replace("/pages/timeslot");
+    },
+  });
 };
 
 export default function BookingSummaryPage() {
@@ -330,60 +358,83 @@ export default function BookingSummaryPage() {
   }, [router]);
 
   const handleConfirmBooking = useCallback(async () => {
-    if (bookingStatus !== "idle") return;
+  if (bookingStatus !== "idle") return;
 
-    const user = getStoredUser();
-    if (!user?._id) {
-      alert("Please login to continue");
+  const user = getStoredUser();
+  if (!user?._id) {
+    alert("Please login to continue");
+    return;
+  }
+
+  setBookingStatus("submitting");
+
+  try {
+    const { shop, groomer, services, date, time, totalPrice } = data;
+
+    // Check 1: quick check before booking
+    const checkRes = await fetch(
+      `/api/proxy?endpoint=getAppointment&shopId=${shop._id}&groomerId=${groomer._id}&status=active,confirmed&date=${toYMD(date)}`,
+      { cache: "no-store" },
+    );
+    const checkData = await checkRes.json();
+
+    if (!checkRes.ok || !checkData.success) {
+      setBookingStatus("idle");
+      alert("Unable to check slot availability. Please try again.");
       return;
     }
 
-    setBookingStatus("submitting");
-
-    try {
-      const { shop, groomer, services, date, time, totalPrice } = data;
-
-      const res = await fetch("/api/proxy", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          endpoint: "postAppointment",
-          shopId: shop._id,
-          userId: user._id,
-          groomerId: groomer._id,
-          serviceIds: services.map((s) => s._id),
-          date: new Date(date).toISOString(),
-          time,
-          price: Number(totalPrice),
-          status: "active",
-        }),
-      });
-
-      const result = await res.json();
-
-      if (!res.ok || !result.success) {
-        setBookingStatus("idle");
-        alert(result.message || "Booking failed");
-        return;
-      }
-
-      // Clear only after real success
-      sessionStorage.removeItem("bookingSummary");
-
-      // Show success animation
-      setBookingStatus("success");
-
-      setTimeout(() => {
-        router.push("/pages/bookingHistory");
-      }, 1800);
-    } catch (error) {
+    if ((checkData.appointments || []).some((a) => a.time === time)) {
       setBookingStatus("idle");
-      alert("Something went wrong. Please try again.");
+      showSlotTakenPopup(router, date);
+      return;
     }
-  }, [data, router, bookingStatus]);
 
+    // Booking request (the server also checks the slot, see Change 1)
+    const res = await fetch("/api/proxy", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        endpoint: "postAppointment",
+        shopId: shop._id,
+        userId: user._id,
+        groomerId: groomer._id,
+        serviceIds: services.map((s) => s._id),
+        date: new Date(date).toISOString(),
+        time,
+        price: Number(totalPrice),
+        status: "active",
+      }),
+    });
+
+    const result = await res.json();
+
+    // Check 2: the server rejected it because someone booked at the same moment
+    if (res.status === 409 || result.code === "SLOT_TAKEN") {
+      setBookingStatus("idle");
+      showSlotTakenPopup(router, date);
+      return;
+    }
+
+    if (!res.ok || !result.success) {
+      setBookingStatus("idle");
+      alert(result.message || "Booking failed");
+      return;
+    }
+
+    sessionStorage.removeItem("bookingSummary");
+    setBookingStatus("success");
+
+    setTimeout(() => {
+      router.push("/pages/bookingHistory");
+    }, 1800);
+  } catch (error) {
+    setBookingStatus("idle");
+    alert("Something went wrong. Please try again.");
+  }
+}, [data, router, bookingStatus]);
+
+ 
   // Still loading session data
   if (!data) {
     return (

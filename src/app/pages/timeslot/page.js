@@ -623,12 +623,18 @@ export default function TimeslotPage() {
       return;
     }
 
-    // Normal new booking
+        // Normal new booking
     setIsReschedule(false);
     setAppointmentId(null);
 
-    // Important: Reset previous reschedule selections
-    setSelectedDate(null);
+    // If the user was sent back from the summary page (slot taken),
+    // keep the same date so they only pick a new time
+    const preselected = sessionStorage.getItem("preselectedDate");
+    if (preselected) {
+      setSelectedDate(new Date(preselected));
+    } else {
+      setSelectedDate(null);
+    }
     setSelectedTime(null);
 
     const booking = sessionStorage.getItem("bookingData");

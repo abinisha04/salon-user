@@ -440,6 +440,7 @@ export default function Newuser() {
 
     sessionStorage.removeItem("rescheduleBooking");
     sessionStorage.removeItem("bookingSummary");
+    sessionStorage.removeItem("preselectedDate"); // ✅ NEW
 
     sessionStorage.setItem(
       "bookingData",
