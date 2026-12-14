@@ -9,14 +9,20 @@ export default function Navbar() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [mounted, setMounted] = useState(false);
 
+  // ✅ CHANGE 1: new state to track login
+  const [isLoggedIn, setIsLoggedIn] = useState(false);
+
   const [shopId, setShopId] = useState(null);
   const [shopRating, setShopRating] = useState(0);
   const [totalReviews, setTotalReviews] = useState(0);
   const router = useRouter();
   const pathname = usePathname();
 
+  // ✅ CHANGE 3: added "|| !isLoggedIn"
   const hideNavbarMenu =
-    pathname === "/pages/login" || pathname === "/pages/signup";
+    pathname === "/pages/login" ||
+    pathname === "/pages/signup" ||
+    !isLoggedIn;
 
   useEffect(() => {
     setMounted(true);
@@ -38,7 +44,6 @@ export default function Navbar() {
         );
 
         if (!shop) {
-          // console.error("Zenth Salon shop not found");
           return;
         }
 
@@ -79,6 +84,16 @@ export default function Navbar() {
     };
   }, []);
 
+  // ✅ CHANGE 2: new effect that checks login on every page change
+  useEffect(() => {
+    try {
+      setIsLoggedIn(!!localStorage.getItem("user"));
+    } catch {
+      setIsLoggedIn(false);
+    }
+    setMenuOpen(false); // close the menu when navigating
+  }, [pathname]);
+
   if (!mounted) return null; // ⬅️ prevents hydration mismatch
 
   const goTo = (path) => {
@@ -89,7 +104,6 @@ export default function Navbar() {
   return (
     <nav className="fixed top-0 left-0 w-full bg-white shadow-md z-50">
       <div className="max-w-3xl mx-auto px-4 flex justify-between items-center h-16">
-        {/* Logo */}
         {/* Logo + Shop Rating */}
         <div className="flex items-center space-x-2">
           <Image
@@ -117,7 +131,7 @@ export default function Navbar() {
           </div>
         </div>
 
-        {/* Toggle */}
+        {/* Toggle (hidden automatically when hideNavbarMenu is true) */}
         {!hideNavbarMenu && (
           <button
             className="p-2 rounded-md relative w-8 h-8"
@@ -138,60 +152,62 @@ export default function Navbar() {
         )}
       </div>
 
-      {/* Mobile Menu */}
-      <div
-        className={`fixed top-16 right-0 w-52 bg-white shadow-lg rounded-bl-xl
-  transition-all duration-300 ease-in-out
-  ${
-    menuOpen
-      ? "translate-x-0 opacity-100 pointer-events-auto"
-      : "translate-x-full opacity-0 pointer-events-none"
-  }`}
-      >
-        <ul className="flex flex-col gap-3 p-4 text-black font-semibold">
-          {/* Home */}
-          <li
-            onClick={() => goTo("/")}
-            className={`flex items-center gap-3 cursor-pointer p-3 rounded-lg transition-all duration-200
-        ${
-          pathname === "/" || pathname === "/pages/newUser"
-            ? "bg-gray-800 text-white"
-            : "text-gray-800 hover:bg-gray-100"
-        }`}
-          >
-            <Home size={20} />
-            <span>Home</span>
-          </li>
+      {/* ✅ CHANGE 4: Mobile Menu only renders when logged in */}
+      {!hideNavbarMenu && (
+        <div
+          className={`fixed top-16 right-0 w-52 bg-white shadow-lg rounded-bl-xl
+          transition-all duration-300 ease-in-out
+          ${
+            menuOpen
+              ? "translate-x-0 opacity-100 pointer-events-auto"
+              : "translate-x-full opacity-0 pointer-events-none"
+          }`}
+        >
+          <ul className="flex flex-col gap-3 p-4 text-black font-semibold">
+            {/* Home */}
+            <li
+              onClick={() => goTo("/")}
+              className={`flex items-center gap-3 cursor-pointer p-3 rounded-lg transition-all duration-200
+              ${
+                pathname === "/" || pathname === "/pages/newUser"
+                  ? "bg-gray-800 text-white"
+                  : "text-gray-800 hover:bg-gray-100"
+              }`}
+            >
+              <Home size={20} />
+              <span>Home</span>
+            </li>
 
-          {/* History */}
-          <li
-            onClick={() => goTo("/pages/bookingHistory")}
-            className={`flex items-center gap-3 cursor-pointer p-3 rounded-lg transition-all duration-200
-        ${
-          pathname === "/pages/bookingHistory"
-            ? "bg-gray-800 text-white"
-            : "text-gray-800 hover:bg-gray-100"
-        }`}
-          >
-            <Clock size={20} />
-            <span>History</span>
-          </li>
+            {/* History */}
+            <li
+              onClick={() => goTo("/pages/bookingHistory")}
+              className={`flex items-center gap-3 cursor-pointer p-3 rounded-lg transition-all duration-200
+              ${
+                pathname === "/pages/bookingHistory"
+                  ? "bg-gray-800 text-white"
+                  : "text-gray-800 hover:bg-gray-100"
+              }`}
+            >
+              <Clock size={20} />
+              <span>History</span>
+            </li>
 
-          {/* Profile */}
-          <li
-            onClick={() => goTo("/pages/profile")}
-            className={`flex items-center gap-3 cursor-pointer p-3 rounded-lg transition-all duration-200
-        ${
-          pathname === "/pages/profile"
-            ? "bg-gray-800 text-white"
-            : "text-gray-800 hover:bg-gray-100"
-        }`}
-          >
-            <User size={20} />
-            <span>Profile</span>
-          </li>
-        </ul>
-      </div>
+            {/* Profile */}
+            <li
+              onClick={() => goTo("/pages/profile")}
+              className={`flex items-center gap-3 cursor-pointer p-3 rounded-lg transition-all duration-200
+              ${
+                pathname === "/pages/profile"
+                  ? "bg-gray-800 text-white"
+                  : "text-gray-800 hover:bg-gray-100"
+              }`}
+            >
+              <User size={20} />
+              <span>Profile</span>
+            </li>
+          </ul>
+        </div>
+      )}
     </nav>
   );
 }

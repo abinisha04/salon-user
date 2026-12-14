@@ -28,7 +28,7 @@ export async function PUT(req) {
 
     // Parse the request body to get the update data.
     const body = await req.json();
-    const { userId, shopId, name, email, phone, age, gender, role } = body;
+    const { userId, shopId, name, email, phone, age, gender, role, profileImage } = body;
 
     // Validate that the provided shopId is one of the allowed IDs.
     if (!shopId || !shopIds.includes(shopId)) {
@@ -53,6 +53,7 @@ export async function PUT(req) {
     // Check for `age !== undefined` to allow updating with a falsy value like 0.
     if (age !== undefined) user.age = age;
     if (gender) user.gender = gender;
+    if (profileImage) user.profileImage = profileImage;
     if (role) user.role = role;
 
     // Save the updated user document to the database.
