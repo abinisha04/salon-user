@@ -259,7 +259,6 @@ export async function PUT(req) {
     } catch (error) {
       // console.error("Firestore status sync failed:", error);
     }
-    // 🔔 SEND PUSH NOTIFICATION TO USER (ON CANCEL / COMPLETE)
     
     // 🔔 SEND PUSH NOTIFICATION TO USER
     try {
