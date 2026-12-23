@@ -125,6 +125,9 @@ const ALLOWED_ENDPOINTS = [
   "putRating",
   "sendOtp",
   "verifyOtop",
+  "whatsapp",
+  "whatsappReschedule", 
+  "whatsappCancel", 
 ];
 
 // ✅ Reusable endpoint validator

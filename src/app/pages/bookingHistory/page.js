@@ -825,6 +825,42 @@ export default function BookingHistoryPage() {
             });
             if (!res.ok) throw new Error("Cancel failed");
 
+                        // 📲 WhatsApp to SHOP (no await, so the user doesn't wait)
+            const user = JSON.parse(localStorage.getItem("user") || "null");
+
+            fetch(`/api/proxy?endpoint=getShop&shopId=${user?.shopId}`)
+              .then((r) => r.json())
+              .then((shopJson) => {
+                const shop = shopJson.shops?.[0];
+                if (!shop?.shopMobile) return null;
+
+                return fetch("/api/proxy", {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({
+                    endpoint: "whatsappCancel",
+                    phone: shop.shopMobile,
+                    shopName: shop.shopName || "Shop",
+                    customerName: user?.name,
+                    date: new Date(booking.date).toLocaleDateString("en-IN", {
+                      day: "numeric",
+                      month: "short",
+                      year: "numeric",
+                      timeZone: "Asia/Kolkata",
+                    }),
+                    time: booking.time,
+                    service: booking.serviceIds
+                      ?.map((s) => s.serviceName)
+                      .join(", "),
+                    groomer: booking.groomerId?.name,
+                    amount: `₹${booking.price}`,
+                  }),
+                });
+              })
+              .then((r) => (r ? r.json() : null))
+              .then((d) => d && console.log("WhatsApp user cancel result:", d))
+              .catch(() => {});
+
             setAppointments((prev) =>
               prev.map((a) =>
                 a._id === booking._id ? { ...a, status: "cancelled" } : a,

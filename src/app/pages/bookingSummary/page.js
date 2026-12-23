@@ -422,6 +422,27 @@ export default function BookingSummaryPage() {
       return;
     }
 
+        // 📲 WhatsApp message (no await, so the user doesn't wait)
+    fetch("/api/proxy", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        endpoint: "whatsapp",
+        phone: user.phone,
+        customerName: user.name,
+        date: new Date(date).toLocaleDateString("en-IN", {
+          day: "numeric",
+          month: "short",
+          year: "numeric",
+          timeZone: "Asia/Kolkata",
+        }),
+        time,
+        service: services.map((s) => s.serviceName).join(", "),
+        groomer: groomer.name,
+        amount: `₹${totalPrice}`,
+      }),
+    }).catch(() => {});
+
     sessionStorage.removeItem("bookingSummary");
     setBookingStatus("success");
 

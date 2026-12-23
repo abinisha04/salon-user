@@ -863,6 +863,33 @@ export default function TimeslotPage() {
           return;
         }
 
+                // 📲 WhatsApp to SHOP (no await, so the user doesn't wait)
+        const user = JSON.parse(localStorage.getItem("user") || "null");
+
+        fetch("/api/proxy", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            endpoint: "whatsappReschedule",
+            phone: shopData?.shopMobile,
+            shopName: shopData?.shopName || "Shop",
+            customerName: user?.name,
+            date: new Date(selectedDate).toLocaleDateString("en-IN", {
+              day: "numeric",
+              month: "short",
+              year: "numeric",
+              timeZone: "Asia/Kolkata",
+            }),
+            time: selectedTime,
+            service: serviceData.map((s) => s.serviceName).join(", "),
+            groomer: groomerData.name,
+            amount: `₹${totalPrice}`,
+          }),
+        })
+          .then((r) => r.json())
+          .then((d) => console.log("WhatsApp reschedule result:", d))
+          .catch(() => {});
+
         // Clear reschedule data only after successful API update
         sessionStorage.removeItem("rescheduleBooking");
 
