@@ -459,7 +459,6 @@ export default function EditProfilePage() {
 
           if (!result?.user) {
             message.error(result.error || "Update failed");
-            setIsSubmitting(false);
             return;
           }
 
@@ -467,8 +466,8 @@ export default function EditProfilePage() {
           message.success("Profile updated successfully ✅");
           router.back();
         } catch (err) {
-          // console.error(err);
           message.error("Something went wrong");
+        } finally {
           setIsSubmitting(false);
         }
       },

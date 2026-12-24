@@ -207,8 +207,8 @@ export default function MyFeedbackPage() {
           ) : !review ? (
             <div className="text-center py-10">
               <p className="text-gray-600">
-                You haven&apos;t placed an order yet. Place your first order to
-                share your experience!
+                You haven&apos;t booked an appointment yet. Book your first
+                appointment to share your experience!
               </p>
             </div>
           ) : (

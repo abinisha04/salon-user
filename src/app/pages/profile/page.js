@@ -1,15 +1,12 @@
 "use client";
-// 👆 Marks this file as a Client Component so hooks, localStorage,
-// and router can be used safely in the browser
 
 import { useEffect, useState } from "react";
-// 👆 React hooks for state and lifecycle handling
 
 import Image from "next/image";
-// 👆 Next.js optimized image component
 
 import { useRouter } from "next/navigation";
-// 👆 Next.js router for navigation and redirects
+
+import { Modal } from "antd";
 
 import {
   ChevronRight,
@@ -56,16 +53,22 @@ export default function ProfilePage() {
   // Generic navigation helper
   const goTo = (path) => router.push(path);
 
-  // Logout handler
+    // Logout handler with confirmation
   const handleLogout = () => {
-    // Remove user data
-    localStorage.removeItem("user");
-
-    // Clear any temporary session data
-    sessionStorage.clear();
-
-    // Redirect to home / login page
-    router.replace("/");
+    Modal.confirm({
+      title: "Sign Out?",
+      content: "Are you sure you want to sign out of your account?",
+      okText: "Yes, Sign Out",
+      cancelText: "No",
+      centered: true,
+      okButtonProps: { danger: true },
+      onOk: () => {
+        // Runs only when the user clicks "Yes, Sign Out"
+        localStorage.removeItem("user");
+        sessionStorage.clear();
+        router.replace("/");
+      },
+    });
   };
 
   /* ---------------- UI ---------------- */

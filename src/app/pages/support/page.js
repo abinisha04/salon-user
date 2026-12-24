@@ -75,14 +75,14 @@ export default function Contact() {
   };
 
   return (
-    <div className={`flex flex-col ${poppins.className}`}>
+    <div className={`flex flex-col px-4 pt-24 pb-24 ${poppins.className}`}>
       <div>
         <h2 className="text-lg font-semibold text-gray-900">Get in touch</h2>
         <p className="text-gray-500 mb-4 text-sm">
           We are here to help! Reach out with any questions or feedback
         </p>
 
-        <form onSubmit={handleSubmit} className="space-y-10">
+        <form onSubmit={handleSubmit} className="space-y-5">
           {/* Full Name */}
           <div>
             <label className="block text-sm font-medium mb-1 text-gray-800">
@@ -140,7 +140,7 @@ export default function Contact() {
           {/* Message */}
           <div>
             <label className="block text-sm font-medium mb-1 text-gray-800">
-              Write your message here
+              Write your message here <span className="text-red-500">*</span>
             </label>
             <textarea
               name="messageText"
@@ -156,7 +156,7 @@ export default function Contact() {
       </div>
 
       {/* Fixed Submit Button */}
-      <div className="mt-20 shadow-md">
+      <div className="mt-6">
         <button
           type="submit"
           onClick={handleSubmit}

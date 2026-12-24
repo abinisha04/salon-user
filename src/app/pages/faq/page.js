@@ -19,7 +19,7 @@ const faqs = [
     answer:
       "Our partner salons offer haircuts, beard styling, shaving, facials, grooming packages, and more.",
   },
-  { 
+  {
     question: "Can I Choose A Specific Stylist?",
     answer:
       "Yes. If the salon supports it, you'll see a list of available stylists during booking.",
@@ -37,48 +37,64 @@ const faqs = [
 ];
 
 export default function Faq() {
-  const [openIndex, setOpenIndex] = useState(null);
-
-  const toggleFaq = (index) => {
-    setOpenIndex(openIndex === index ? null : index);
-  };
+  const [openIndex, setOpenIndex] = useState(); // first answer starts open
 
   return (
-    <div className="md:hidden sm:block xl:hidden lg:hidden 2xl:hidden">
-      <div className={`space-y-3 ${poppins.className}`}>
-        {faqs.map((faq, index) => (
-          <div key={index} className="border-b border-gray-200 cursor-pointer">
-            {/* Question */}
-            <button
-              onClick={() => toggleFaq(index)}
-              className="w-full flex justify-between items-center py-4 text-left"
-            >
-              <span className="text-base leading-normal flex-1 font-medium text-gray-900">
-                {faq.question}
-              </span>
-              <ChevronDown
-                className={`w-5 h-5 flex-shrink-0 transform transition-transform duration-300 ease-in-out ${
-                  openIndex === index ? "rotate-360" : ""
-                }`}
-              />
-            </button>
+    <div
+      className={`md:hidden min-h-screen bg-white px-4 pt-24 pb-24 ${poppins.className}`}
+    >
+      <h1 className="text-2xl font-semibold text-gray-900">
+        Help with your visit
+      </h1>
+      <p className="mt-1 mb-6 text-sm text-gray-500">
+        Answers about bookings, stylists and support.
+      </p>
 
-            {/* Animated Answer */}
+      <div className="space-y-3">
+        {faqs.map((faq, index) => {
+          const isOpen = openIndex === index;
+
+          return (
             <div
-              className={`grid transition-all duration-500 ease-in-out ${
-                openIndex === index
-                  ? "grid-rows-[1fr] opacity-100"
-                  : "grid-rows-[0fr] opacity-0"
-              } overflow-hidden`}
+              key={faq.question}
+              className={`overflow-hidden rounded-2xl border transition-colors ${
+                isOpen
+                  ? "border-gray-300 bg-gray-50"
+                  : "border-gray-200 bg-white"
+              }`}
             >
-              <div className="overflow-hidden">
-                <p className="text-sm text-gray-600   ">
-                  {faq.answer}
-                </p>
+              <button
+                type="button"
+                onClick={() => setOpenIndex(isOpen ? null : index)}
+                aria-expanded={isOpen}
+                className={`flex w-full items-center justify-between gap-3 px-4 pt-4 text-left text-gray-900 ${
+                  isOpen ? "pb-2" : "pb-4"
+                }`}
+              >
+                <span className="text-sm font-medium">{faq.question}</span>
+                <ChevronDown
+                  className={`h-5 w-5 shrink-0 transition-transform duration-300 ${
+                    isOpen ? "rotate-180 text-gray-700" : "text-gray-400"
+                  }`}
+                />
+              </button>
+
+              <div
+                className={`grid transition-all duration-300 ${
+                  isOpen
+                    ? "visible grid-rows-[1fr]"
+                    : "invisible grid-rows-[0fr]"
+                }`}
+              >
+                <div className="overflow-hidden">
+                  <p className="px-4 pb-4 text-sm leading-6 text-gray-600">
+                    {faq.answer}
+                  </p>
+                </div>
               </div>
             </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
     </div>
   );
