@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useEffect, useState, useMemo, useCallback } from "react";
@@ -6,6 +5,7 @@ import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { Drawer, message } from "antd";
 import LottieLoader from "@/app/utils/loading";
+import { getAuth, onAuthStateChanged, signOut } from "firebase/auth";
 import { app } from "@/lib/firebase";
 
 // ── Module-level constants (created once, never on re-render) ──────────────
@@ -56,20 +56,18 @@ export default function SignupPage() {
     setIsMounted(true);
   }, []);
 
-  // Get verified email from login page
   useEffect(() => {
-    const verifiedEmail = sessionStorage.getItem("verifiedEmail");
-
-    if (verifiedEmail) {
-      setForm((prev) => ({
-        ...prev,
-        email: verifiedEmail,
-      }));
-    } else {
-      // If user directly opens signup without email verification
-      router.replace("/pages/login");
-    }
-  }, [router]);
+  const email = sessionStorage.getItem("verifiedEmail");
+  if (!email) {
+    router.replace("/pages/login");
+    return;
+  }
+  setForm((prev) => ({
+    ...prev,
+    email,
+    name: prev.name || sessionStorage.getItem("googleName") || "",
+  }));
+}, [router]);
 
   // ── Register FCM service worker ──────────────────────────────────────────
   // useEffect(() => {
@@ -131,7 +129,10 @@ export default function SignupPage() {
 
       const { getMessaging, getToken } = await import("firebase/messaging");
       const messaging = getMessaging(app);
-      const token = await getToken(messaging, { vapidKey: VAPID_KEY });
+      const token = await getToken(messaging, {
+        vapidKey: VAPID_KEY,
+        serviceWorkerRegistration: registration,
+      });
       // console.log("Mobile FCM token:", token);
       // console.log("Customer FCM Token:", token);
       // console.log("Token generated:", !!token);
@@ -222,6 +223,7 @@ export default function SignupPage() {
     try {
       // ✅ FCM token is non-blocking — if it fails, signup still proceeds
       const fcmToken = await getSignupFCMToken();
+      const idToken = sessionStorage.getItem("googleCredential");
 
       const res = await fetch("/api/proxy", {
         method: "POST",
@@ -231,6 +233,7 @@ export default function SignupPage() {
           ...form,
           shopId: SHOP_ID,
           fcmToken,
+          idToken,
         }),
       });
 
@@ -345,7 +348,7 @@ export default function SignupPage() {
           <input
             type="tel"
             inputMode="numeric"
-            placeholder="Phone Number"
+            placeholder="Whatsapp Number"
             value={form.phone}
             onChange={(e) => {
               const v = e.target.value.replace(/\D/g, "");
@@ -453,4 +456,3 @@ export default function SignupPage() {
     </div>
   );
 }
-

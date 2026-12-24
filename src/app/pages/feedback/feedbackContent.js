@@ -22,6 +22,8 @@ export default function FeedbackPage() {
   // Simple cache so switching back to a previous filter is instant
   const cacheRef = useRef({});
 
+  const lastRefreshRef = useRef(0);
+
   useEffect(() => {
     if (!shopId) {
       setError("Shop information is missing.");
@@ -29,9 +31,15 @@ export default function FeedbackPage() {
       return;
     }
 
-    const cacheKey = `${shopId}-${page}-${sortBy}`;
+    // New feedback arrived: clear old cached pages
+    if (lastRefreshRef.current !== refreshKey) {
+      cacheRef.current = {};
+      lastRefreshRef.current = refreshKey;
+    }
 
-    // If we already have this exact data, use it instantly
+    const cacheKey = `${shopId}-${page}-${sortBy}`;
+    setError("");
+
     if (cacheRef.current[cacheKey]) {
       setData(cacheRef.current[cacheKey]);
       setLoading(false);
@@ -39,21 +47,17 @@ export default function FeedbackPage() {
       return;
     }
 
+    const controller = new AbortController();
+
     const fetchFeedback = async () => {
       try {
-        // Only full loading on first load
-        if (!data) {
-          setLoading(true);
-        } else {
-          setIsUpdating(true);
-        }
-        setError("");
+        setIsUpdating(true);
 
         const response = await fetch(
           `/api/proxy?endpoint=getShopFeedback&shopId=${encodeURIComponent(
             shopId,
           )}&page=${page}&limit=10&sortBy=${sortBy}`,
-          { cache: "no-store" },
+          { cache: "no-store", signal: controller.signal },
         );
 
         const result = await response.json();
@@ -62,18 +66,23 @@ export default function FeedbackPage() {
           throw new Error(result.message || "Unable to load reviews");
         }
 
-        // Save to cache
         cacheRef.current[cacheKey] = result;
         setData(result);
       } catch (err) {
-        setError(err.message || "Something went wrong");
+        if (err.name !== "AbortError") {
+          setError(err.message || "Something went wrong");
+        }
       } finally {
-        setLoading(false);
-        setIsUpdating(false);
+        if (!controller.signal.aborted) {
+          setLoading(false);
+          setIsUpdating(false);
+        }
       }
     };
 
     fetchFeedback();
+
+    return () => controller.abort();
   }, [shopId, page, refreshKey, sortBy]);
 
   useEffect(() => {
@@ -107,13 +116,6 @@ export default function FeedbackPage() {
   if (loading && !data) {
     return <LottieLoader />;
   }
-
-  {
-    isUpdating && (
-      <p className="text-sm text-gray-500 mb-4">Updating reviews...</p>
-    );
-  }
-
   if (error && !data) {
     return (
       <div className="min-h-screen flex items-center justify-center text-red-500">
@@ -125,7 +127,7 @@ export default function FeedbackPage() {
   if (!data) return null;
 
   return (
-    <main className="min-h-screen bg-gray-50 px-4 py-24">
+    <main className="min-h-screen bg-gray-50 px-4 py-7">
       <div className="max-w-3xl mx-auto">
         <button
           onClick={() => router.back()}
@@ -208,14 +210,15 @@ export default function FeedbackPage() {
             ))}
           </div>
 
-          {loading && (
-            <p className="text-sm text-gray-500 mb-4">Updating reviews...</p>
-          )}
 
           {data.reviews.length === 0 ? (
             <p className="text-gray-500 text-center py-8">No reviews yet.</p>
           ) : (
-            <div className="divide-y divide-gray-100">
+            <div
+  className={`divide-y divide-gray-100 transition-opacity ${
+    isUpdating ? "opacity-40 pointer-events-none" : "opacity-100"
+  }`}
+>
               {data.reviews.map((review) => (
                 <article key={review._id} className="py-5 first:pt-0">
                   <div className="flex justify-between items-start gap-3">

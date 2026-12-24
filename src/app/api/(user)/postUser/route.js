@@ -108,10 +108,13 @@
 
 // src/app/api/(user)/addUser/route.js
 import { NextResponse } from "next/server";
+import { OAuth2Client } from "google-auth-library";
 import connectDB from "@/lib/db";
 import User from "@/models/user/schema";
 import { checkAuthKey } from "@/lib/authkey";
-import { generateToken } from "@/lib/jwt"; // ✅ changed
+import { generateToken } from "@/lib/jwt";
+
+const googleClient = new OAuth2Client(process.env.GOOGLE_CLIENT_ID);
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -130,46 +133,82 @@ export async function POST(req) {
     const authError = checkAuthKey(req);
     if (authError) return authError;
 
-    const shopIds = process.env.SHOP_ID?.split(",").map(id => id.trim());
+    const shopIds = process.env.SHOP_ID?.split(",").map((id) => id.trim());
     if (!shopIds?.length) {
       return NextResponse.json(
         { error: "SHOP_IDs not configured" },
-        { status: 500, headers: corsHeaders }
+        { status: 500, headers: corsHeaders },
       );
     }
 
     const body = await req.json();
-    const { shopId, name, email, phone, age, gender, profileImage, fcmToken } = body;
+    const { shopId, name, phone, age, gender, profileImage, fcmToken, idToken } =
+      body;
+
+    // Verify the Google token and take the email from it
+    let decoded;
+    try {
+      const ticket = await googleClient.verifyIdToken({
+        idToken,
+        audience: process.env.GOOGLE_CLIENT_ID,
+      });
+      decoded = ticket.getPayload();
+    } catch {
+      return NextResponse.json(
+        { error: "Invalid or expired Google session" },
+        { status: 401, headers: corsHeaders },
+      );
+    }
+
+    if (!decoded.email || decoded.email_verified !== true) {
+      return NextResponse.json(
+        { error: "Email not verified" },
+        { status: 403, headers: corsHeaders },
+      );
+    }
+
+    const email = decoded.email.trim().toLowerCase();
 
     if (!shopId || !shopIds.includes(shopId)) {
       return NextResponse.json(
         { error: "Invalid or unauthorized shopId" },
-        { status: 400, headers: corsHeaders }
+        { status: 400, headers: corsHeaders },
       );
     }
 
-    if (!name || !email || !phone || !age || !gender) {
+    if (!name || !phone || !age || !gender) {
       return NextResponse.json(
-        { error: "Name, email, phone, age, and gender are required" },
-        { status: 400, headers: corsHeaders }
+        { error: "Name, phone, age, and gender are required" },
+        { status: 400, headers: corsHeaders },
       );
     }
 
-    const existingUser = await User.findOne({ shopId, $or: [{ email }, { phone }] });
+    const existingUser = await User.findOne({
+      shopId,
+      $or: [{ email }, { phone }],
+    });
     if (existingUser) {
       return NextResponse.json(
         { error: "User with this email or phone already exists for this shop" },
-        { status: 400, headers: corsHeaders }
+        { status: 400, headers: corsHeaders },
       );
     }
 
-    const newUser = new User({ shopId, name, email, phone, age, gender, profileImage, fcmToken });
+    const newUser = new User({
+      shopId,
+      name,
+      email,
+      phone,
+      age,
+      gender,
+      profileImage,
+      fcmToken,
+    });
 
-    // ✅ generateToken — 90 days expiry
     const token = generateToken({
       userId: newUser._id,
       shopId: newUser.shopId,
-      email: newUser.email
+      email: newUser.email,
     });
 
     newUser.token = token;
@@ -177,10 +216,9 @@ export async function POST(req) {
 
     const response = NextResponse.json(
       { message: "User added successfully", user: newUser },
-      { status: 201, headers: corsHeaders }
+      { status: 201, headers: corsHeaders },
     );
 
-    // ✅ maxAge added — 90 days
     response.cookies.set({
       name: "userToken",
       value: token,
@@ -193,10 +231,9 @@ export async function POST(req) {
 
     return response;
   } catch (error) {
-    // console.error("Error adding user:", error);
     return NextResponse.json(
       { error: "Internal server error", details: error.message },
-      { status: 500, headers: corsHeaders }
+      { status: 500, headers: corsHeaders },
     );
   }
 }
