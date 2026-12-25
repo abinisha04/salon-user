@@ -125,7 +125,7 @@ export default function LoginPage() {
   return (
     <main className="min-h-dvh mt-5 flex items-center justify-center bg-white px-5 py-8">
       <div className="login-card w-full max-w-sm rounded-[2rem] border border-neutral-200 bg-white px-6 py-8 text-center shadow-sm">
-        <div className="mx-auto h-64 w-64 grayscale">
+        <div className="mx-auto h-64 w-64">
           {animation && <Lottie animationData={animation} loop />}
         </div>
 

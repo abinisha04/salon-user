@@ -128,7 +128,7 @@ export default function FeedbackPage() {
 
   return (
     <main className="min-h-screen bg-gray-50 px-4 py-7">
-      <div className="max-w-3xl mx-auto">
+      <div className="max-w-3xl mx-auto pt-13">
         <button
           onClick={() => router.back()}
           className="flex items-center gap-2 mb-5 text-gray-700 hover:text-black font-semibold transition"

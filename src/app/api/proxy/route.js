@@ -104,6 +104,9 @@
 // ✅ Runs on SERVER — AUTH_KEY is never exposed to browser
 
 import { NextResponse } from "next/server";
+import jwt from "jsonwebtoken";
+import connectDB from "@/lib/db";
+import User from "@/models/user/schema";
 
 // ✅ User app-ku allowed endpoints மட்டும்
 // User-கிட்ட delete permission இல்லை — shop மட்டும் delete பண்ணலாம்
@@ -126,8 +129,8 @@ const ALLOWED_ENDPOINTS = [
   "sendOtp",
   "verifyOtop",
   "whatsapp",
-  "whatsappReschedule", 
-  "whatsappCancel", 
+  "whatsappReschedule",
+  "whatsappCancel",
 ];
 
 // ✅ Reusable endpoint validator
@@ -137,6 +140,42 @@ function validateEndpoint(endpoint) {
       { success: false, error: "Invalid endpoint" },
       { status: 400 },
     );
+  }
+  return null;
+}
+
+// These work without login
+const PUBLIC_ENDPOINTS = [
+  "getShop",
+  "getShopFeedback",
+  "getRating",
+  "postUser",
+  "sendOtp",
+  "verifyOtop",
+];
+
+// Is the logged-in user still in the database?
+async function checkUser(request, endpoint, userId) {
+  if (PUBLIC_ENDPOINTS.includes(endpoint)) return null;
+
+  let payload;
+  try {
+    const token = request.cookies.get("userToken")?.value;
+    payload = jwt.verify(token, process.env.JWT_SECRET);
+  } catch {
+    return NextResponse.json({ success: false }, { status: 401 });
+  }
+
+  await connectDB();
+  if (!(await User.exists({ _id: payload.userId }))) {
+    const response = NextResponse.json({ success: false }, { status: 401 });
+    response.cookies.delete("userToken");
+    return response;
+  }
+
+  // A user can't use another user's id
+  if (userId && userId !== payload.userId) {
+    return NextResponse.json({ success: false }, { status: 403 });
   }
   return null;
 }
@@ -151,6 +190,14 @@ export async function GET(request) {
   // 🚫 Whitelist check
   const endpointError = validateEndpoint(endpoint);
   if (endpointError) return endpointError;
+
+  // inside GET
+  const userError = await checkUser(
+    request,
+    endpoint,
+    searchParams.get("userId"),
+  );
+  if (userError) return userError;
 
   searchParams.delete("endpoint");
   const queryString = searchParams.toString();
@@ -181,6 +228,7 @@ export async function GET(request) {
 }
 
 // ✅ POST
+// ✅ POST
 export async function POST(request) {
   const AUTH_KEY = process.env.AUTH_KEY;
 
@@ -190,6 +238,9 @@ export async function POST(request) {
   // 🚫 Whitelist check
   const endpointError = validateEndpoint(endpoint);
   if (endpointError) return endpointError;
+
+  const userError = await checkUser(request, endpoint, payload.userId);
+  if (userError) return userError;
 
   const url = new URL(`/api/${endpoint}`, request.url);
 
@@ -203,10 +254,17 @@ export async function POST(request) {
       },
       body: JSON.stringify(payload),
     });
+
     const data = await res.json();
-    return NextResponse.json(data, { status: res.status });
+    const response = NextResponse.json(data, { status: res.status });
+
+    // Pass the login cookie from signup to the browser
+    res.headers.getSetCookie().forEach((cookie) => {
+      response.headers.append("set-cookie", cookie);
+    });
+
+    return response;
   } catch (err) {
-    // console.error("Proxy POST error:", err.message);
     return NextResponse.json(
       {
         success: false,
@@ -228,6 +286,10 @@ export async function PUT(request) {
   // 🚫 Whitelist check
   const endpointError = validateEndpoint(endpoint);
   if (endpointError) return endpointError;
+
+  // inside POST and also inside PUT
+  const userError = await checkUser(request, endpoint, payload.userId);
+  if (userError) return userError;
 
   const url = new URL(`/api/${endpoint}`, request.url);
 

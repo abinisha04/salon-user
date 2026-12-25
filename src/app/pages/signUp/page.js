@@ -261,7 +261,7 @@ export default function SignupPage() {
         // console.warn("localStorage unavailable — user data not persisted");
       }
 
-      message.success("Profile created 🎉");
+      message.success("Welcome to our salon! 🎉");
       router.replace("/pages/newUser");
     } catch (err) {
       // console.error("Signup error:", err);
@@ -404,7 +404,7 @@ export default function SignupPage() {
       </div>
 
       {/* Submit Button */}
-      <div className="fixed bottom-0 left-0 w-full p-4 bg-white border-t">
+      <div className="fixed bottom-0 left-0 w-full p-4 bg-white border-t border-t-gray-300">
         <button
           disabled={!isFormValid}
           onClick={handleSubmit}

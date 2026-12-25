@@ -133,15 +133,10 @@
 //     );
 //   }
 // }
- 
-
-
-
-
 
 import { NextResponse } from "next/server";
 import { db } from "@/lib/firebase";
-import { doc, updateDoc, Timestamp } from "firebase/firestore";
+import { doc, setDoc, updateDoc, Timestamp } from "firebase/firestore";
 import connectDB from "@/lib/db";
 import Appointment from "@/models/appointment/schema";
 import { checkAuthKey } from "@/lib/authkey";
@@ -150,6 +145,7 @@ import { messaging } from "@/lib/firebaseAdmin";
 import { adminDb } from "@/lib/firebaseAdmin";
 import { FieldValue } from "firebase-admin/firestore";
 import User from "@/models/user/schema";
+import Shop from "@/models/shop/schema";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -216,23 +212,27 @@ export async function PUT(req) {
     // ⚙️ Connect MongoDB
     await connectDB();
 
-    // 💾 Update in MongoDB
+    const oldAppointment = await Appointment.findById(appointmentId)
+      .select("date time")
+      .lean();
+
+    // Update only the fields that were actually sent
+    const updates = Object.fromEntries(
+      Object.entries({
+        shopId,
+        userId,
+        serviceId,
+        groomerId,
+        date,
+        time,
+        price,
+      }).filter(([, value]) => value !== undefined),
+    );
+
     const updatedAppointment = await Appointment.findByIdAndUpdate(
       appointmentId,
-      {
-        $set: {
-          shopId,
-          userId,
-          serviceId,
-          groomerId,
-          date,
-          time,
-          price,
-          status: finalStatus,
-          updatedAt: new Date(),
-        },
-      },
-      { new: true }, // return updated document
+      { $set: { ...updates, status: finalStatus, updatedAt: new Date() } },
+      { new: true },
     );
 
     if (!updatedAppointment) {
@@ -259,16 +259,62 @@ export async function PUT(req) {
     } catch (error) {
       // console.error("Firestore status sync failed:", error);
     }
-    
+
+    // 🔔 SHOP: refresh list + notify (ONLY ON RESCHEDULE)
+    try {
+      const isRescheduled =
+        oldAppointment &&
+        !["cancelled", "completed"].includes(finalStatus) &&
+        (new Date(oldAppointment.date).toDateString() !==
+          new Date(updatedAppointment.date).toDateString() ||
+          oldAppointment.time !== updatedAppointment.time);
+
+      console.log("rescheduled?", isRescheduled);
+
+      if (isRescheduled) {
+        // triggers your shop page's onSnapshot
+        await setDoc(doc(db, "appointments", appointmentId), {
+          rescheduledAt: Timestamp.now(),
+        });
+
+        const shop = await Shop.findById(updatedAppointment.shopId);
+        const user = await User.findById(updatedAppointment.userId).select(
+          "name",
+        );
+
+        console.log("shop token found?", !!shop?.fcmToken);
+
+        if (shop?.fcmToken) {
+          await messaging.send({
+            token: shop.fcmToken,
+            data: {
+              title: "🔁 Appointment Rescheduled",
+              body: `${user?.name || "A customer"} has rescheduled an appointment.\nPrevious: ${formatDateTime(
+                oldAppointment.date,
+                oldAppointment.time,
+              )}\nNew: ${formatDateTime(
+                updatedAppointment.date,
+                updatedAppointment.time,
+              )}`,
+              appointmentId: updatedAppointment._id.toString(),
+              clickUrl: "/pages/home",
+              type: "NEW_APPOINTMENT",
+            },
+          });
+          console.log("reschedule notification sent");
+        }
+      }
+    } catch (err) {
+      console.error("reschedule notify failed:", err.message);
+    }
+
     // 🔔 SEND PUSH NOTIFICATION TO USER
     try {
-      if (
-        ["confirmed", "cancelled", "completed"].includes(finalStatus)
-      ) {
+      if (["confirmed", "cancelled", "completed"].includes(finalStatus)) {
         // 1. Get customer FCM token
-        const user = await User.findById(
-          updatedAppointment.userId
-        ).select("fcmToken");
+        const user = await User.findById(updatedAppointment.userId).select(
+          "fcmToken",
+        );
 
         const customerToken = user?.fcmToken;
 
@@ -278,7 +324,7 @@ export async function PUT(req) {
           // 2. Format appointment date and time
           const bookingTime = formatDateTime(
             updatedAppointment.date,
-            updatedAppointment.time
+            updatedAppointment.time,
           );
 
           // 3. Prepare notification content
@@ -319,7 +365,6 @@ export async function PUT(req) {
       //   notificationError.message
       // );
     }
-
 
     // 🔥 Update in Firebase (if firebaseId provided)
     if (firebaseId) {

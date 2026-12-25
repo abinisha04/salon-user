@@ -18,6 +18,20 @@ export default function Navbar() {
   const router = useRouter();
   const pathname = usePathname();
 
+  useEffect(() => {
+  if (["/pages/login", "/pages/signUp"].includes(pathname)) return;
+
+  fetch(
+    `/api/proxy?endpoint=getService&shopId=${process.env.NEXT_PUBLIC_SHOP_ID}`,
+    { cache: "no-store" },
+  ).then((res) => {
+    if (res.status === 401) {
+      localStorage.removeItem("user");
+      router.replace("/pages/login");
+    }
+  });
+}, [pathname, router]);
+
   // ✅ CHANGE 3: added "|| !isLoggedIn"
   const hideNavbarMenu =
     pathname === "/pages/login" ||
