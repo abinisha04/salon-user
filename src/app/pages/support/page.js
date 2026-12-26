@@ -12,6 +12,8 @@ export default function Contact() {
     messageText: "",
   });
 
+  const [sending, setSending] = useState(false);
+
   const handleChange = (e) => {
     const { name, value } = e.target;
 
@@ -23,7 +25,7 @@ export default function Contact() {
     setFormData({ ...formData, [name]: value });
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
 
     try {
@@ -60,14 +62,25 @@ export default function Contact() {
         return;
       }
 
-      message.success(" Your form has been submitted successfully!");
+      setSending(true);
+      const hide = message.loading("Sending...", 0);
 
-      setFormData({
-        fullname: "",
-        email: "",
-        number: "",
-        messageText: "",
-      });
+      try {
+        const res = await fetch("/api/contact", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(formData),
+        });
+        if (!res.ok) throw new Error("Send failed");
+
+        message.success("Your message has been sent!");
+        setFormData({ fullname: "", email: "", number: "", messageText: "" });
+      } catch {
+        message.error("Could not send your message. Please try again.");
+      } finally {
+        hide();
+        setSending(false);
+      }
     } catch (error) {
       // console.error("Form submission error:", error);
       message.error(" Something went wrong! Please try again.");

@@ -484,7 +484,7 @@ export default function BookingSummaryPage() {
       <div className="bg-white rounded-xl border border-gray-300 p-4 mb-4 flex items-center gap-4">
         <div className="relative w-16 h-16 rounded-xl overflow-hidden flex-shrink-0">
           <Image
-            src={shop.shopImage || "/shop.jpg"}
+            src={shop.shopImage || "/shop-new.jpg"}
             alt={shop.shopName}
             fill
             className="object-cover"
